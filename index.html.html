@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>一个小惊喜</title>
+<style>
+/* ========== 基础与全局 ========== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --cat-half: 60px;   /* 小猫宽度的一半，用于居中定位 */
+}
+html, body { height: 100%; }
+body {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Yuanti SC", "Microsoft YaHei", sans-serif;
+  overflow: hidden;
+  background: #ffeef5;
+  touch-action: manipulation; /* 防双击放大 */
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 舞台：100dvh + iPhone 刘海/小白条安全区 */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffe9f2 0%, #ffeef5 34%, #e9f4fd 72%, #eaf7ef 100%);
+}
+.scene { position: relative; width: 100%; height: 100%; }
+
+/* ========== 背景：云朵 / 星星 / 泡泡 / 山丘 ========== */
+.cloud {
+  position: absolute; width: 86px; height: 26px;
+  background: #fff; border-radius: 40px; opacity: .85; z-index: 0;
+  animation: drift linear infinite;
+}
+.cloud::before, .cloud::after {
+  content: ""; position: absolute; background: #fff; border-radius: 50%;
+}
+.cloud::before { width: 38px; height: 38px; top: -17px; left: 14px; }
+.cloud::after  { width: 26px; height: 26px; top: -11px; left: 46px; }
+.cloud.c1 { top: 10%; animation-duration: 75s; animation-delay: -18s; }
+.cloud.c2 { top: 21%; animation-duration: 100s; animation-delay: -55s; transform: scale(.75); opacity: .65; }
+.cloud.c3 { top: 6%;  animation-duration: 130s; animation-delay: -90s; transform: scale(1.25); opacity: .55; }
+@keyframes drift {
+  from { translate: -140px 0; }
+  to   { translate: calc(100vw + 140px) 0; }
+}
+
+.twinkle {
+  position: absolute; width: 12px; height: 12px; background: #ffd76e; z-index: 0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: tw 2.6s ease-in-out infinite alternate;
+}
+@keyframes tw {
+  from { opacity: .2; scale: .7; rotate: 0deg; }
+  to   { opacity: .85; scale: 1.1; rotate: 22deg; }
+}
+
+.pop {
+  position: absolute; bottom: -50px; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.95), rgba(255,183,197,.14) 62%);
+  border: 1.5px solid rgba(255,255,255,.85);
+  animation: rise linear infinite;
+}
+@keyframes rise {
+  to { transform: translateY(calc(-100dvh - 120px)); }
+}
+
+.hill { position: absolute; border-radius: 50% 50% 0 0 / 90% 90% 0 0; z-index: 1; }
+.hill.h1 { left: -12%; bottom: -8%; width: 72%; height: 24%; background: #e6f5eb; }
+.hill.h2 { left: 42%;  bottom: -10%; width: 76%; height: 27%; background: #ddf1e4; }
+
+/* ========== 小猫（极简几何包子猫 · 蹦跳出场）========== */
+.cat {
+  position: absolute; left: 0; bottom: 12%; width: 120px; z-index: 3;
+  will-change: transform;
+}
+/* 轨迹层：从左侧蹦跳着推进到屏幕中央（弹性缓动） */
+.cat-track {
+  position: relative;
+  animation: walkAcross 3.3s cubic-bezier(0.25, 1, 0.5, 1) both;
+  will-change: transform;
+}
+@keyframes walkAcross {
+  from { transform: translateX(-180px); }
+  to   { transform: translateX(calc(50vw - var(--cat-half))); }
+}
+/* 弹跳层：一下一下往上蹦 */
+.cat-hop { animation: jumpLoop .55s cubic-bezier(.45, .05, .55, .95) infinite; will-change: transform; }
+.cat.arrived .cat-hop { animation: idleBob 2.8s ease-in-out infinite; }
+@keyframes jumpLoop {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-24px); }
+}
+@keyframes idleBob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+/* 挤压层：跳起拉伸、落地压扁；到站后 Q 弹定格 */
+.cat-squash { transform-origin: 50% 100%; animation: squashLoop .55s ease-in-out infinite; will-change: transform; }
+.cat.arrived .cat-squash { animation: land .55s cubic-bezier(0.25, 1, 0.5, 1) both; }
+@keyframes squashLoop {
+  0%, 100% { transform: scale(1.06, .92); }
+  50%      { transform: scale(.96, 1.1); }
+}
+@keyframes land {
+  0%  { transform: scale(1.1, .82); }
+  45% { transform: scale(.94, 1.12); }
+  100%{ transform: scale(1, 1); }
+}
+/* 影子：跳起来时缩小 */
+.cat-shadow {
+  position: absolute; left: 50%; bottom: -3px; margin-left: -40px;
+  width: 80px; height: 14px; border-radius: 50%;
+  background: rgba(196, 148, 120, .25);
+  animation: shadowLoop .55s ease-in-out infinite;
+}
+.cat.arrived .cat-shadow { animation: none; }
+@keyframes shadowLoop {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(.68); opacity: .6; }
+}
+
+/* 包子身体：圆滚滚 */
+.cat-bun {
+  position: relative; width: 116px; height: 100px; margin: 0 auto;
+  background: linear-gradient(180deg, #ffe3bb 0%, #ffc98f 100%);
+  border-radius: 52% 52% 48% 48% / 64% 64% 40% 40%;
+  transform-origin: 50% 100%;
+  box-shadow: inset 0 -8px 0 rgba(255, 176, 118, .28);
+}
+.cat.arrived .cat-bun { animation: headTilt 4.6s ease-in-out infinite; }
+@keyframes headTilt {
+  0%, 56%, 100% { rotate: 0deg; }
+  66%, 82%      { rotate: 8deg; }
+  90%           { rotate: 0deg; }
+}
+/* 白肚皮 */
+.belly {
+  position: absolute; left: 50%; top: 42px; margin-left: -31px;
+  width: 62px; height: 46px; border-radius: 50%;
+  background: #fff6e8;
+}
+/* 圆角三角耳朵（水滴形旋转 45°，尖朝下插进头顶） */
+.ear { position: absolute; top: -11px; width: 24px; height: 24px; background: #ffd6a4; }
+.ear-l { left: 15px;  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.ear-r { right: 15px; border-radius: 50% 50% 0 50%; transform: rotate(45deg); }
+.ear i {
+  position: absolute; top: 5px; left: 6px; width: 12px; height: 12px;
+  background: #ffb7c5;
+}
+.ear-l i { border-radius: 50% 50% 50% 0; }
+.ear-r i { border-radius: 50% 50% 0 50%; }
+/* 头顶小呆毛 */
+.ahoge {
+  position: absolute; left: 50%; top: -19px; margin-left: -3px;
+  width: 6px; height: 20px; background: #f0a25c;
+  border-radius: 6px 6px 0 6px;
+  transform: rotate(14deg);
+  animation: ahogeSway 2.6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.ahoge::before {
+  content: ""; position: absolute; left: -2px; top: -7px;
+  width: 4px; height: 11px; background: #f0a25c;
+  border-radius: 4px 4px 0 4px; transform: rotate(-26deg);
+}
+@keyframes ahogeSway {
+  0%, 100% { transform: rotate(10deg); }
+  50%      { transform: rotate(18deg); }
+}
+/* 豆豆眼 */
+.eye {
+  position: absolute; top: 33px; width: 11px; height: 11px;
+  border-radius: 50%; background: #4a3a30;
+}
+.eye::after {
+  content: ""; position: absolute; top: 1.5px; left: 1.5px;
+  width: 3.5px; height: 3.5px; border-radius: 50%; background: #fff;
+}
+.eye-l { left: 29px; }
+.eye-r { right: 29px; }
+/* 腮红 */
+.blush {
+  position: absolute; top: 52px; width: 14px; height: 7px;
+  border-radius: 50%; background: #ffc9d4; opacity: .85;
+}
+.blush-l { left: 15px; }
+.blush-r { right: 15px; }
+/* 小粉鼻 + ω 嘴 */
+.nose {
+  position: absolute; top: 47px; left: 50%; margin-left: -3px;
+  width: 6px; height: 5px; border-radius: 50% 50% 60% 60%;
+  background: #e88a9a;
+}
+.mouth i {
+  position: absolute; top: 53px; width: 8px; height: 7px;
+  border-bottom: 2.4px solid #a8765a; border-radius: 0 0 8px 8px;
+}
+.mouth i:first-child  { left: calc(50% - 8.5px); }
+.mouth i:last-child   { left: calc(50% + .5px); }
+/* 细细的胡须 */
+.whisker {
+  position: absolute; top: 46px; width: 16px; height: 2px;
+  border-radius: 2px; background: #e0a06b;
+}
+.whisker.wl1 { left: -8px; transform: rotate(8deg); }
+.whisker.wl2 { left: -6px; top: 52px; transform: rotate(-6deg); }
+.whisker.wr1 { right: -8px; transform: rotate(-8deg); }
+.whisker.wr2 { right: -6px; top: 52px; transform: rotate(6deg); }
+/* 小脚 */
+.foot {
+  position: absolute; bottom: -5px; width: 18px; height: 10px;
+  border-radius: 50%; background: #ffbe85;
+}
+.foot-l { left: 26px; }
+.foot-r { right: 26px; }
+/* 尾巴：侧后方圆条 */
+.tail {
+  position: absolute; right: -22px; top: 50px;
+  width: 36px; height: 13px; border-radius: 999px;
+  background: #ffc98f;
+  transform-origin: left center;
+  transform: rotate(-26deg);
+  animation: wag 1.8s ease-in-out infinite;
+  z-index: -1;
+}
+.cat-bun .tail { z-index: 0; }
+@keyframes wag {
+  0%, 100% { transform: rotate(-26deg); }
+  50%      { transform: rotate(-10deg); }
+}
+
+/* 指示气泡：屏幕中部（礼物区与小猫之间），水平居中，三角指向下方小猫 */
+.bubble {
+  position: absolute; left: 50%; top: 58%; z-index: 5;
+  min-width: 178px; padding: 12px 16px; white-space: nowrap;
+  background: #fff; color: #a4686f; font-size: 14px; font-weight: 600;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(255, 157, 184, .3);
+  opacity: 0; transform: translateX(-50%) scale(.5); transform-origin: 50% 100%;
+  transition: opacity .3s, transform .4s cubic-bezier(.3, 1.5, .5, 1);
+  pointer-events: none;
+}
+.bubble::after {
+  content: ""; position: absolute; top: 100%; left: 50%; margin-left: -8px;
+  border: 8px solid transparent; border-bottom: 0;
+  border-top-color: #fff;
+}
+.bubble.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.bubble.hide { opacity: 0; transform: translateX(-50%) scale(.85) translateY(6px); }
+
+/* ========== 礼物区：Flexbox 左右并排，位于屏幕中上部 ========== */
+.gift-area {
+  position: absolute; left: 0; right: 0; top: 15%; z-index: 4;
+  display: flex; justify-content: center; align-items: flex-start;
+  gap: 5vw;
+  pointer-events: none;
+}
+.gift {
+  position: relative;
+  width: min(42vw, 250px);
+  background: none; border: none; padding: 0; cursor: pointer;
+  font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  opacity: 0; pointer-events: none;
+  transform: translateY(30px) scale(.9);
+  transition: transform .75s cubic-bezier(.3, 1.25, .5, 1), opacity .5s;
+  will-change: transform;
+}
+.gift.show  { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+.gift.lift { transform: translateY(-2vh) scale(1.14); z-index: 6; opacity: 1; }
+.gift.away { transform: translateY(3vh) scale(.5); opacity: .25; pointer-events: none; }
+
+/* 呼吸感上下浮动 */
+.gift-float { display: block; animation: breathe 3.2s ease-in-out infinite; will-change: transform; }
+.gift-cake .gift-float { animation-delay: -1.6s; }
+@keyframes breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.gift svg { width: 100%; display: block; filter: drop-shadow(0 10px 14px rgba(214, 150, 170, .28)); }
+.gift-tag {
+  display: inline-block; margin-top: 8px; padding: 8px 24px;
+  background: rgba(255, 255, 255, .92); color: #c97f95;
+  font-size: 14px; font-weight: 700; border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(255, 157, 184, .28);
+}
+
+/* 蛋糕顶上长出的小花（许愿后开花） */
+.cake-flower {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  transform: scale(0); opacity: 0;
+}
+.cake-flower.bloom {
+  animation: bloomUp .95s cubic-bezier(.34, 1.4, .5, 1) forwards;
+}
+@keyframes bloomUp {
+  0%  { transform: scale(0) rotate(-14deg); opacity: 0; }
+  55% { transform: scale(1.25) rotate(7deg); opacity: 1; }
+  78% { transform: scale(.93) rotate(-4deg); opacity: 1; }
+  100%{ transform: scale(1) rotate(0deg); opacity: 1; }
+}
+/* 开花后的俏皮摇摆 */
+.flower-sway {
+  transform-box: fill-box; transform-origin: 50% 95%;
+  animation: flowerSway 3s ease-in-out infinite;
+}
+@keyframes flowerSway {
+  0%, 100% { rotate: 0deg; }
+  50%      { rotate: 4deg; }
+}
+
+/* ========== 全屏信纸（点花束从底部滑出）========== */
+.letter-sheet {
+  position: absolute; left: 0; right: 0; top: 10px; bottom: 0; z-index: 10;
+  border-radius: 22px 22px 0 0;
+  background:
+    linear-gradient(180deg, #fdf7ee 0%, #faeede 55%, #f7e6d4 100%);
+  box-shadow: 0 -14px 44px rgba(160, 110, 90, .22);
+  border: 2px solid #eed3bc;
+  transform: translateY(103%);
+  transition: transform .55s cubic-bezier(.32, .9, .35, 1);
+  will-change: transform;
+}
+.letter-sheet.open { transform: translateY(0); }
+/* 复古花边：内圈虚线细框 */
+.letter-sheet::before {
+  content: ""; position: absolute; inset: 7px; z-index: 2; pointer-events: none;
+  border: 1.5px dashed rgba(214, 165, 138, .55); border-radius: 16px 16px 0 0;
+}
+/* 顶部胶带 */
+.tape {
+  position: absolute; z-index: 3; pointer-events: none;
+  background: rgba(255, 196, 214, .55);
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(214, 150, 170, .2);
+}
+.tape-main { width: 118px; height: 28px; left: 50%; top: -8px; transform: translateX(-50%) rotate(-2.5deg); }
+.tape-side { width: 64px; height: 24px; left: 26px; top: 4px; transform: rotate(7deg); opacity: .8; }
+/* 右上角关闭按钮（热区 44px）*/
+.sheet-close {
+  position: absolute; z-index: 4; top: 14px; right: 14px;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #fff9ee; border: 1.5px solid #e8c9b0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 12px rgba(160, 110, 90, .18);
+  transition: transform .15s;
+}
+.sheet-close:active { transform: scale(.9); }
+.sheet-close svg { width: 20px; height: 20px; }
+/* 信纸内容：横线 + 滚动 + 衬线字体 */
+.sheet-body {
+  position: absolute; inset: 0;
+  padding: 60px 30px 80px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  user-select: text; -webkit-user-select: text;
+  /* 横线信纸：线距与行高一致（30px），随内容滚动 */
+  background: repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 29px, rgba(214, 168, 148, .38) 29px 30px);
+  background-attachment: local;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "FangSong", "STSong", "SimSun", serif;
+  /* 隐藏滚动条但保留滚动功能 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sheet-body::-webkit-scrollbar { display: none; }
+.sheet-title {
+  text-align: center; font-size: 21px; color: #a05a4e;
+  font-weight: 700; letter-spacing: 2px; margin: 4px 0 30px;
+}
+.sheet-msg {
+  font-size: 15.5px; line-height: 30px; color: #7a5c50;
+  white-space: pre-line;
+}
+.sheet-sig { margin-top: 30px; text-align: right; font-size: 15px; color: #a8746a; font-weight: 600; }
+
+/* ========== 许愿面板 ========== */
+.wish-panel {
+  position: absolute; left: 50%; bottom: 4%; z-index: 8;
+  width: min(360px, 88vw); padding: 18px 16px 14px;
+  background: #fffdf8; border: 2px solid #ffd6e3; border-radius: 18px;
+  box-shadow: 0 14px 34px rgba(214, 150, 170, .3);
+  opacity: 0; pointer-events: none;
+  transform: translateX(-50%) translateY(26px);
+  transition: transform .55s cubic-bezier(.3, 1.25, .5, 1), opacity .4s;
+  will-change: transform, opacity;
+}
+.wish-panel.open { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+.wish-tip { text-align: center; font-size: 14.5px; font-weight: 700; color: #c96f85; line-height: 1.6; }
+.wish-row { display: flex; gap: 8px; margin-top: 12px; }
+#wishInput {
+  flex: 1; min-width: 0; height: 48px; padding: 0 12px;
+  font-size: 16px; /* 16px 防 iOS 聚焦自动放大 */
+  color: #8a6a5d; background: #fff; user-select: text; -webkit-user-select: text;
+  border: 1.5px solid #ffd6e3; border-radius: 14px; outline: none;
+}
+#wishInput:focus { border-color: #ff92b4; box-shadow: 0 0 0 3px rgba(255, 146, 180, .18); }
+#wishInput.shake { animation: shake .4s; }
+@keyframes shake {
+  0%, 100% { translate: 0; } 25% { translate: -6px; } 50% { translate: 6px; } 75% { translate: -4px; }
+}
+
+/* 许愿成功提示框 */
+.wish-toast {
+  position: absolute; left: 50%; top: 50%; z-index: 9;
+  width: min(310px, 82vw); padding: 22px 20px 18px;
+  background: #fffdf8; border: 2px solid #ffd6e3; border-radius: 20px;
+  box-shadow: 0 16px 38px rgba(214, 150, 170, .38);
+  text-align: center;
+  opacity: 0; pointer-events: none;
+  transform: translateX(-50%) translate(-0%, 0) scale(.6);
+  transition: opacity .3s, transform .45s cubic-bezier(.3, 1.5, .5, 1);
+  will-change: transform, opacity;
+}
+.wish-toast.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) scale(1); }
+.toast-msg { font-size: 15px; line-height: 1.75; color: #a4686f; font-weight: 700; }
+.wish-toast .btn { margin-top: 14px; }
+
+/* ========== 按钮（热区 ≥ 44px）========== */
+.btn {
+  min-height: 44px; min-width: 44px; padding: 10px 18px;
+  border: none; border-radius: 999px; cursor: pointer;
+  font-size: 15px; font-weight: 700; font-family: inherit;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .15s, box-shadow .15s;
+}
+.btn:active { transform: scale(.94); }
+.btn-pink { background: linear-gradient(180deg, #ffb0c8, #ff92b4); color: #fff; box-shadow: 0 5px 12px rgba(255, 146, 180, .45); }
+.btn-ghost { background: #fff; color: #c97f95; border: 1.5px solid #ffc9d8; }
+.letter-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+
+/* ========== 飞行光点 / 星星 ========== */
+.wish-orb {
+  position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8dd, #ffd76e 55%, #ffb84e);
+  box-shadow: 0 0 18px 6px rgba(255, 215, 110, .55);
+  display: flex; align-items: center; justify-content: center;
+  will-change: transform;
+}
+.orb-text {
+  position: absolute; bottom: 135%; white-space: nowrap;
+  max-width: 46vw; overflow: hidden; text-overflow: ellipsis;
+  font-size: 12px; color: #a4686f; font-weight: 600;
+  background: #fffdf8; border: 1.5px solid #ffd6e3; border-radius: 8px;
+  padding: 4px 10px;
+  box-shadow: 0 4px 12px rgba(255, 157, 184, .3);
+}
+.spark {
+  position: fixed; left: 0; top: 0; width: 12px; height: 12px; z-index: 50; pointer-events: none;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  will-change: transform;
+}
+
+/* ========== 移动端适配（393 / 402 / 430）========== */
+@media (max-width: 430px) {
+  :root { --cat-half: 54px; }
+  .cat { width: 108px; bottom: 13%; }
+  .gift-area { gap: 4vw; }
+  .sheet-body { padding: 56px 24px 70px; }
+  .bubble { min-width: 152px; font-size: 13px; }
+}
+@media (max-width: 402px) {
+  .btn { font-size: 14px; padding: 10px 14px; }
+  .wish-tip { font-size: 13.5px; }
+  .sheet-title { font-size: 19px; }
+  .sheet-msg { font-size: 15px; }
+}
+@media (max-width: 393px) {
+  .sheet-body { padding: 56px 18px 70px; }
+  .sheet-msg { font-size: 14.5px; }
+}
+
+/* ========== 动效降级 ========== */
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .twinkle, .pop, .gift-float, .cat-hop, .cat-squash, .cat-shadow,
+  .cat-bun, .tail, .ahoge, .flower-sway { animation: none !important; }
+  .cat-track { animation-duration: .6s !important; }
+  /* 降级时花朵直接呈现 */
+  .cake-flower { transform: scale(1) !important; opacity: 1 !important; animation: none !important; }
+  * { transition-duration: .2s !important; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="scene">
+    <!-- 背景：云 / 星 / 泡泡 / 山丘 -->
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+    <span class="twinkle" style="top:14%;left:12%"></span>
+    <span class="twinkle" style="top:24%;left:82%;animation-delay:-1.2s"></span>
+    <span class="twinkle" style="top:38%;left:20%;animation-delay:-.6s;width:9px;height:9px"></span>
+    <span class="twinkle" style="top:8%;left:62%;animation-delay:-1.8s;width:10px;height:10px"></span>
+    <span class="twinkle" style="top:44%;left:88%;animation-delay:-.9s;width:9px;height:9px"></span>
+    <span class="pop" style="left:14%;width:16px;height:16px;animation-duration:14s;animation-delay:-3s"></span>
+    <span class="pop" style="left:38%;width:11px;height:11px;animation-duration:18s;animation-delay:-9s"></span>
+    <span class="pop" style="left:64%;width:18px;height:18px;animation-duration:16s;animation-delay:-6s"></span>
+    <span class="pop" style="left:86%;width:13px;height:13px;animation-duration:20s;animation-delay:-13s"></span>
+    <div class="hill h1"></div>
+    <div class="hill h2"></div>
+
+    <!-- 指示气泡：屏幕中部，水平居中 -->
+    <div class="bubble" id="bubble">选一个礼物拆开看看吧~</div>
+
+    <!-- 小猫：极简几何包子猫，从左侧蹦跳出场 -->
+    <div class="cat" id="cat">
+      <div class="cat-track">
+        <div class="cat-shadow"></div>
+        <div class="cat-hop">
+          <div class="cat-squash">
+            <div class="cat-bun">
+              <span class="tail"></span>
+              <span class="ear ear-l"><i></i></span>
+              <span class="ear ear-r"><i></i></span>
+              <span class="ahoge"></span>
+              <span class="belly"></span>
+              <span class="eye eye-l"></span>
+              <span class="eye eye-r"></span>
+              <span class="blush blush-l"></span>
+              <span class="blush blush-r"></span>
+              <span class="nose"></span>
+              <span class="mouth"><i></i><i></i></span>
+              <span class="whisker wl1"></span>
+              <span class="whisker wl2"></span>
+              <span class="whisker wr1"></span>
+              <span class="whisker wr2"></span>
+              <span class="foot foot-l"></span>
+              <span class="foot foot-r"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 礼物区：花束（左） + 蛋糕（右），中上部并排 -->
+    <div class="gift-area">
+      <!-- 左：花束 -->
+      <button class="gift gift-bouquet" id="giftBouquet" aria-label="打开信纸">
+        <span class="gift-float">
+          <svg viewBox="0 0 220 250" aria-hidden="true">
+            <defs>
+              <linearGradient id="wrapGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffd9e6"/><stop offset="1" stop-color="#ffbfd6"/>
+              </linearGradient>
+            </defs>
+            <!-- 后层包装纸 -->
+            <path d="M56 106 L164 106 L140 224 Q110 238 80 224 Z" fill="#fff" opacity=".9"/>
+            <!-- 花茎与叶子 -->
+            <g stroke="#9ccf9f" stroke-width="4" fill="none" stroke-linecap="round">
+              <path d="M84 96 Q94 120 108 148"/><path d="M112 82 Q112 116 110 150"/><path d="M140 100 Q128 122 112 150"/>
+            </g>
+            <ellipse cx="68" cy="104" rx="12" ry="6" fill="#bfe6c4" transform="rotate(-28 68 104)"/>
+            <ellipse cx="152" cy="108" rx="12" ry="6" fill="#bfe6c4" transform="rotate(22 152 108)"/>
+            <!-- 花朵 -->
+            <g>
+              <circle cx="70" cy="76" r="11" fill="#ffb7c5"/><circle cx="88" cy="66" r="11" fill="#ffb7c5"/>
+              <circle cx="74" cy="92" r="11" fill="#ffb7c5"/><circle cx="90" cy="86" r="11" fill="#ffb7c5"/>
+              <circle cx="80" cy="79" r="9" fill="#ff8fa8"/>
+            </g>
+            <circle cx="126" cy="72" r="17" fill="#ffdf9e"/>
+            <path d="M116 66 q10 -6 20 0 M116 78 q10 6 20 0" stroke="#f2c268" stroke-width="2.5" fill="none"/>
+            <circle cx="126" cy="72" r="5" fill="#f2b84e"/>
+            <circle cx="150" cy="98" r="13" fill="#cdb9f2"/><circle cx="150" cy="98" r="5.5" fill="#b49be6"/>
+            <circle cx="103" cy="50" r="10" fill="#fff"/><circle cx="103" cy="50" r="4.5" fill="#ffd76e"/>
+            <circle cx="62" cy="54" r="9" fill="#fff"/><circle cx="62" cy="54" r="4" fill="#ffd76e"/>
+            <circle cx="94" cy="40" r="6" fill="#ffc4d0"/><circle cx="140" cy="46" r="6" fill="#ffc4d0"/>
+            <!-- 前层包装纸 -->
+            <path d="M64 112 L156 112 L134 228 Q110 241 86 228 Z" fill="url(#wrapGrad)"/>
+            <path d="M110 116 L110 236" stroke="#fff" stroke-width="2" opacity=".5"/>
+            <!-- 蝴蝶结 -->
+            <ellipse cx="97" cy="150" rx="11" ry="7" fill="#ff9db8" transform="rotate(-24 97 150)"/>
+            <ellipse cx="123" cy="150" rx="11" ry="7" fill="#ff9db8" transform="rotate(24 123 150)"/>
+            <circle cx="110" cy="151" r="5.5" fill="#ff7fa6"/>
+            <path d="M104 158 q-6 14 -2 21 M116 158 q6 14 2 21" stroke="#ff9db8" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <!-- 夹着的小贺卡 -->
+            <g transform="translate(140,172) rotate(-12)">
+              <rect x="-25" y="-15" width="50" height="30" rx="5" fill="#fffdf9" stroke="#f3c1d3" stroke-width="1.5"/>
+              <path d="M0 3 c-3 -4 -9 -1 -6 3 l6 5 6 -5 c3 -4 -3 -7 -6 -3" fill="#ff8fa8"/>
+            </g>
+          </svg>
+          <span class="gift-tag">小花束</span>
+        </span>
+      </button>
+
+      <!-- 右：蛋糕（许愿后顶上开花） -->
+      <button class="gift gift-cake" id="giftCake" aria-label="打开小蛋糕">
+        <span class="gift-float">
+          <svg viewBox="0 0 240 210" aria-hidden="true">
+            <defs>
+              <linearGradient id="cakeBottom" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffd3e2"/><stop offset="1" stop-color="#ffc2d8"/>
+              </linearGradient>
+              <linearGradient id="cakeTop" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff1dc"/><stop offset="1" stop-color="#ffe6c8"/>
+              </linearGradient>
+            </defs>
+            <!-- 盘子 -->
+            <ellipse cx="120" cy="194" rx="96" ry="14" fill="rgba(214,180,190,.22)"/>
+            <ellipse cx="120" cy="190" rx="92" ry="13" fill="#f7fbff"/>
+            <ellipse cx="120" cy="188" rx="78" ry="9" fill="#fff"/>
+            <!-- 下层蛋糕体 -->
+            <rect x="42" y="116" width="156" height="74" rx="18" fill="url(#cakeBottom)"/>
+            <path d="M42 116 L198 116 L198 130 C 190 154 180 154 172 130 C 164 160 152 160 144 130 C 136 150 126 150 118 130 C 110 158 100 158 92 130 C 84 148 74 148 66 130 C 58 142 50 142 42 130 Z" fill="#fff0f6"/>
+            <!-- 珍珠糖珠 -->
+            <g>
+              <circle cx="70" cy="172" r="3.5" fill="#ffd76e"/><circle cx="95" cy="174" r="3.5" fill="#fff"/>
+              <circle cx="120" cy="175" r="3.5" fill="#b8a7f2"/><circle cx="145" cy="174" r="3.5" fill="#fff"/>
+              <circle cx="170" cy="172" r="3.5" fill="#ffd76e"/>
+            </g>
+            <!-- 上层蛋糕体 -->
+            <rect x="64" y="58" width="112" height="62" rx="16" fill="url(#cakeTop)"/>
+            <path d="M64 58 L176 58 L176 70 C 169 90 161 90 154 70 C 147 96 139 96 132 70 C 125 86 117 86 110 70 C 103 92 95 92 88 70 C 81 84 73 84 66 70 Z" fill="#fff8ee"/>
+            <!-- 顶面 -->
+            <ellipse cx="120" cy="58" rx="56" ry="11" fill="#fff9ee"/>
+            <!-- 草莓 -->
+            <g transform="translate(90,52)">
+              <path d="M0 -6 C -7 -6 -9 0 -6 6 C -3 11 3 11 6 6 C 9 0 7 -6 0 -6 Z" fill="#ff8fa5"/>
+              <circle cx="-2.5" cy="0" r="1" fill="#ffd9e2"/><circle cx="2.5" cy="2" r="1" fill="#ffd9e2"/><circle cx="0" cy="-3" r="1" fill="#ffd9e2"/>
+              <path d="M-4 -6 Q0 -11 4 -6 Z" fill="#9fd6a8"/>
+            </g>
+            <g transform="translate(150,52)">
+              <path d="M0 -6 C -7 -6 -9 0 -6 6 C -3 11 3 11 6 6 C 9 0 7 -6 0 -6 Z" fill="#ff8fa5"/>
+              <circle cx="-2.5" cy="0" r="1" fill="#ffd9e2"/><circle cx="2.5" cy="2" r="1" fill="#ffd9e2"/><circle cx="0" cy="-3" r="1" fill="#ffd9e2"/>
+              <path d="M-4 -6 Q0 -11 4 -6 Z" fill="#9fd6a8"/>
+            </g>
+            <!-- 许愿后长出的卡通小花（弹性开花 + 俏皮摇摆） -->
+            <g class="cake-flower" id="cakeFlower" aria-hidden="true">
+              <g class="flower-sway">
+                <!-- 花茎与叶 -->
+                <path d="M120 60 Q 117 50 120 40" stroke="#8ecf9a" stroke-width="4" fill="none" stroke-linecap="round"/>
+                <ellipse cx="111" cy="52" rx="8" ry="4.5" fill="#a8dcb0" transform="rotate(-28 111 52)"/>
+                <ellipse cx="129" cy="54" rx="8" ry="4.5" fill="#a8dcb0" transform="rotate(26 129 54)"/>
+                <!-- 圆润花瓣（五瓣） -->
+                <g fill="#ffb7c5" stroke="#ff9db8" stroke-width="1">
+                  <ellipse cx="120" cy="12" rx="10" ry="15"/>
+                  <ellipse cx="120" cy="12" rx="10" ry="15" transform="rotate(72 120 30)"/>
+                  <ellipse cx="120" cy="12" rx="10" ry="15" transform="rotate(144 120 30)"/>
+                  <ellipse cx="120" cy="12" rx="10" ry="15" transform="rotate(216 120 30)"/>
+                  <ellipse cx="120" cy="12" rx="10" ry="15" transform="rotate(288 120 30)"/>
+                </g>
+                <!-- 花心 + 小笑脸 -->
+                <circle cx="120" cy="30" r="9.5" fill="#ffd76e"/>
+                <circle cx="116.5" cy="28" r="1.6" fill="#7a5c50"/>
+                <circle cx="123.5" cy="28" r="1.6" fill="#7a5c50"/>
+                <path d="M116.5 32 q3.5 2.8 7 0" stroke="#7a5c50" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+              </g>
+            </g>
+            <!-- 顶部樱桃 -->
+            <path d="M120 46 Q124 34 133 31" stroke="#b0714f" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <circle cx="120" cy="48" r="7" fill="#e35d75"/>
+            <circle cx="117.5" cy="45.5" r="2" fill="#f6a0b0"/>
+          </svg>
+          <span class="gift-tag">小蛋糕</span>
+        </span>
+      </button>
+    </div>
+
+    <!-- 全屏信纸（点花束从底部滑出） -->
+    <div class="letter-sheet" id="letterSheet" role="dialog" aria-label="信纸">
+      <span class="tape tape-main"></span>
+      <span class="tape tape-side"></span>
+      <button class="sheet-close" data-act="close-letter" aria-label="收起信纸">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6 L18 18 M18 6 L6 18" stroke="#b07a5e" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <div class="sheet-body">
+        <h2 class="sheet-title" id="cardTitleEl"></h2>
+        <p class="sheet-msg" id="cardMsgEl"></p>
+        <div class="sheet-sig" id="cardSigEl"></div>
+      </div>
+    </div>
+
+    <!-- 许愿面板（点蛋糕出现） -->
+    <div class="wish-panel" id="wishPanel" role="dialog" aria-label="许愿">
+      <p class="wish-tip" id="wishTipEl"></p>
+      <div class="wish-row">
+        <input id="wishInput" type="text" maxlength="20" placeholder="比如：想要一杯奶茶" enterkeyhint="send" autocomplete="off" />
+        <button class="btn btn-pink" id="wishBtn">投进蛋糕</button>
+      </div>
+      <div class="letter-actions">
+        <button class="btn btn-ghost" data-act="goto-bouquet">再看看花</button>
+        <button class="btn btn-ghost" data-act="back">返回</button>
+      </div>
+    </div>
+
+    <!-- 许愿成功提示框 -->
+    <div class="wish-toast" id="wishToast" role="alert">
+      <p class="toast-msg" id="wishToastMsg"></p>
+      <button class="btn btn-pink" data-act="close-toast">好呀～</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================== 核心配置：只改这里即可 ================== */
+const CONFIG = {
+  friendName: "宋小凡",
+  cardTitle: "To 最优秀的小豆",
+  cardMessage: `春去秋来，我们又认识了一个年头。我看着你比去年多了一份明确的目标，也有了想做的事。虽然你偶尔也会感到迷茫，但不管怎样，在新的一岁到来之时，我先祝你万事顺遂，开开心心。
+
+不管怎样，在我这里，你永远是最优秀的宋依凡。你活泼、张扬、自信，有了目标就愿意为之付出努力，不管过程多辛苦，最终结果如何，你都愿意全力以赴。
+
+只是你总说“可我并不满意”。我知道，那是因为你对自己有着极高的要求。对自己有要求固然是件好事，但我更希望你能多对自己满意一点，多心疼心疼自己。
+
+而且，你是个情绪细腻的姑娘。这份敏感虽然有时会让你内耗，但也赋予了你极高的共情能力，这也是你身上特别珍贵的闪光点。
+
+所以，在这个特别的日子里，我想把最美好的祝愿都给你：愿你所愿皆有所得。生日快乐，宋依凡！宋小豆永远十八岁！`,
+  signature: "爱你的哇啦",
+  wishTip: "对着蛋糕许个愿吧～想看什么小东西？投进去之后，记得去 QQ 直接告诉我哦！",
+  wishToastMsg: "愿望已经藏进蛋糕里啦！记得去 QQ 告诉我你许了什么哟～"
+};
+
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const cat = $("#cat"), bubble = $("#bubble"),
+        bouquet = $("#giftBouquet"), cake = $("#giftCake"),
+        letterSheet = $("#letterSheet"), wishPanel = $("#wishPanel"), wishInput = $("#wishInput"),
+        cakeFlower = $("#cakeFlower"), wishToast = $("#wishToast");
+
+  /* ---- 注入 CONFIG 文案（纯本地展示，无任何网络请求） ---- */
+  document.title = "给" + CONFIG.friendName + "的小惊喜";
+  $("#cardTitleEl").textContent = CONFIG.cardTitle;
+  $("#cardMsgEl").textContent = CONFIG.cardMessage;
+  $("#cardSigEl").textContent = "—— " + CONFIG.signature;
+  $("#wishTipEl").textContent = CONFIG.wishTip;
+  $("#wishToastMsg").textContent = CONFIG.wishToastMsg;
+
+  let view = null;    // 当前视图：null / 'bouquet' / 'cake'
+  let busy = false;   // 过渡锁，防连点
+  let wishing = false; // 许愿动画进行中
+
+  /* ---- 第一阶段：小猫蹦跳到中央 → Q弹停住 → 气泡 → 礼物浮现 ---- */
+  cat.addEventListener("animationend", (e) => {
+    if (e.animationName !== "walkAcross") return;
+    cat.classList.add("arrived");                       // 停止蹦跳 → Q弹落地 + 待机浮动
+    setTimeout(() => bubble.classList.add("show"), 500);
+    setTimeout(() => {
+      bouquet.classList.add("show");
+      cake.classList.add("show");
+    }, 1300);
+  });
+
+  /* ---- 星星迸溅小特效 ---- */
+  function burst(x, y, n) {
+    const colors = ["#ffd76e", "#ff9db8", "#b8a7f2", "#9fd6ff"];
+    for (let i = 0; i < (n || 8); i++) {
+      const s = document.createElement("div");
+      s.className = "spark";
+      s.style.background = colors[i % colors.length];
+      document.body.appendChild(s);
+      const a = Math.random() * Math.PI * 2;
+      const d = 36 + Math.random() * 46;
+      s.animate([
+        { transform: "translate(" + x + "px," + y + "px) translate(-50%,-50%) scale(1) rotate(0deg)", opacity: 1 },
+        { transform: "translate(" + (x + Math.cos(a) * d) + "px," + (y + Math.sin(a) * d - 22) + "px) translate(-50%,-50%) scale(.3) rotate(180deg)", opacity: 0 }
+      ], { duration: 640 + Math.random() * 320, easing: "cubic-bezier(.2,.6,.4,1)" })
+        .onfinish = () => s.remove();
+    }
+  }
+
+  /* ---- 点花束：全屏信纸从底部滑出 ---- */
+  function openLetter() {
+    if (busy || view) return;
+    busy = true; view = "bouquet";
+    bubble.classList.add("hide");
+    bouquet.classList.add("lift");                      // 花束轻轻提起
+    const r = bouquet.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height * 0.3);
+    setTimeout(() => {
+      letterSheet.classList.add("open");
+      busy = false;
+    }, 260);
+  }
+
+  function closeLetter() {
+    letterSheet.classList.remove("open");
+    bouquet.classList.remove("lift");
+    bubble.classList.remove("hide");
+    view = null;
+  }
+
+  /* ---- 点蛋糕：许愿面板 ---- */
+  function openCake() {
+    if (busy || view) return;
+    busy = true; view = "cake";
+    bubble.classList.add("hide");
+    bouquet.classList.add("away");
+    cake.classList.add("lift");
+    const r = cake.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height * 0.3);
+    setTimeout(() => {
+      wishPanel.classList.add("open");
+      busy = false;
+      setTimeout(() => wishInput.focus({ preventScroll: true }), 450);
+    }, 540);
+  }
+
+  function closeDetail() {
+    wishPanel.classList.remove("open");
+    wishToast.classList.remove("show");
+    bouquet.classList.remove("away");
+    cake.classList.remove("lift");
+    bubble.classList.remove("hide");
+    view = null;
+  }
+
+  bouquet.addEventListener("click", openLetter);
+  cake.addEventListener("click", openCake);
+
+  /* ---- 按钮统一代理 ---- */
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === "close-letter") {
+      closeLetter();
+    } else if (act === "close-toast") {
+      wishToast.classList.remove("show");
+      wishInput.value = "";                             // 提示框关闭后清空输入框
+    } else if (act === "back") {
+      closeDetail();
+    } else if (act === "goto-bouquet") {
+      closeDetail();
+      setTimeout(openLetter, 480);
+    }
+  });
+
+  /* ---- 许愿：文字化作光点飞进蛋糕 → 蛋糕顶上开花 → 弹出提示框 ---- */
+  function throwWish() {
+    if (wishing) return;
+    const val = wishInput.value.trim();
+    if (!val) {
+      wishInput.classList.add("shake");
+      setTimeout(() => wishInput.classList.remove("shake"), 450);
+      wishInput.focus();
+      return;
+    }
+    wishing = true;
+
+    // 第一步：输入的文字化作一个发光小光点（旁边带文字气泡）
+    const orb = document.createElement("div");
+    orb.className = "wish-orb";
+    const orbText = document.createElement("span");
+    orbText.className = "orb-text";
+    orbText.textContent = val;
+    orb.appendChild(orbText);
+    document.body.appendChild(orb);
+
+    const ir = wishInput.getBoundingClientRect();
+    const cr = cake.getBoundingClientRect();
+    const sx = ir.left + ir.width / 2, sy = ir.top + ir.height / 2 - 28;
+    const tx = cr.left + cr.width / 2, ty = cr.top + cr.height * 0.3;
+    orb.style.transform = "translate(" + sx + "px," + sy + "px) translate(-50%,-50%) scale(0)";
+
+    // 光点先弹现 → 划一道弧线 → 缩小钻进蛋糕
+    const fly = orb.animate([
+      { transform: "translate(" + sx + "px," + sy + "px) translate(-50%,-50%) scale(0)", opacity: 0 },
+      { transform: "translate(" + sx + "px," + (sy - 30) + "px) translate(-50%,-50%) scale(1)", opacity: 1, offset: 0.18 },
+      { transform: "translate(" + ((sx + tx) / 2) + "px," + (Math.min(sy, ty) - 70) + "px) translate(-50%,-50%) scale(1.05)", opacity: 1, offset: 0.5 },
+      { transform: "translate(" + tx + "px," + ty + "px) translate(-50%,-50%) scale(.12)", opacity: 0.05 }
+    ], { duration: 1250, easing: "cubic-bezier(.5,-0.1,.55,1)" });
+
+    fly.onfinish = () => {
+      orb.remove();
+      // 第二步：蛋糕顶上长出小花（弹性开花，可重复重放）
+      cakeFlower.classList.remove("bloom");
+      void cakeFlower.getBoundingClientRect();          // 强制重排以重放动画
+      cakeFlower.classList.add("bloom");
+      burst(tx, ty, 10);
+      // 第四步：弹出可爱提示框
+      setTimeout(() => wishToast.classList.add("show"), 780);
+      setTimeout(() => { wishing = false; }, 1300);
+    };
+  }
+  $("#wishBtn").addEventListener("click", throwWish);
+  wishInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); throwWish(); }
+  });
+})();
+</script>
+</body>
+</html>
